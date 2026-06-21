@@ -1,0 +1,143 @@
+06.21 12:14 AM
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tigers & Goats</title>
+<style>
+body{font-family:Arial;text-align:center;background:#f5f5f5}
+canvas{background:white;border:1px solid #888}
+button{padding:8px 12px;margin:8px}
+</style>
+</head>
+<body>
+<h2>Tiger vs Goats</h2>
+<p>Goats (human) must trap the tiger. Tiger (AI) captures by jumping over adjacent goats.</p>
+<button onclick="resetGame()">New Game</button>
+<div id="msg"></div>
+<canvas id="c" width="420" height="620"></canvas>
+
+<script>
+const pos={
+0:[80,60],1:[210,60],2:[340,60],
+3:[80,180],4:[210,180],5:[340,180],
+6:[210,300],
+7:[80,420],8:[210,420],9:[340,420],
+10:[80,540],11:[210,540],12:[340,540]
+};
+
+const edges=[
+[0,1],[1,2],[3,4],[4,5],[7,8],[8,9],[10,11],[11,12],
+[0,3],[1,4],[2,5],[3,6],[4,6],[5,6],
+[6,7],[6,8],[6,9],[7,10],[8,11],[9,12]
+];
+
+let neighbors={};
+for(let i=0;i<13;i++) neighbors[i]=[];
+for(const [a,b] of edges){neighbors[a].push(b);neighbors[b].push(a);}
+
+let pieces=[]; // G,T,.
+let selected=null;
+const canvas=document.getElementById("c");
+const ctx=canvas.getContext("2d");
+
+function resetGame(){
+ pieces=["G","G","G","G","G","G","G",".",".",".",".",".","."];
+ let start=[7,8,9,10,11,12][Math.floor(Math.random()*6)];
+ pieces[start]="T";
+ draw();
+ setMsg("Your turn (Goats)");
+}
+function setMsg(t){document.getElementById("msg").innerText=t;}
+
+function draw(){
+ ctx.clearRect(0,0,420,620);
+ ctx.lineWidth=2;
+ for(const [a,b] of edges){
+  ctx.beginPath();
+  ctx.moveTo(...pos[a]); ctx.lineTo(...pos[b]); ctx.stroke();
+ }
+ for(let i=0;i<13;i++){
+  let [x,y]=pos[i];
+  ctx.beginPath(); ctx.arc(x,y,22,0,Math.PI*2);
+  ctx.fillStyle=(i===selected)?"#ffd54f":"#fff";
+  ctx.fill(); ctx.stroke();
+  if(pieces[i]=="G"){ctx.fillStyle="green";ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.fill();}
+  if(pieces[i]=="T"){ctx.fillStyle="red";ctx.beginPath();ctx.arc(x,y,14,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle="black";ctx.fillText(i,x-4,y+38);
+ }
+}
+
+function tigerPos(){return pieces.indexOf("T");}
+
+function goatMoves(){
+ let m=[];
+ for(let i=0;i<13;i++) if(pieces[i]=="G")
+  for(let n of neighbors[i]) if(pieces[n]==".") m.push([i,n]);
+ return m;
+}
+
+function tigerMoves(){
+ let t=tigerPos(), m=[];
+ for(let n of neighbors[t]){
+   if(pieces[n]==".") m.push({from:t,to:n,cap:null});
+   if(pieces[n]=="G"){
+      let dx=pos[n][0]-pos[t][0], dy=pos[n][1]-pos[t][1];
+      for(let k=0;k<13;k++){
+        if(pieces[k]=="." &&
+           pos[k][0]==pos[n][0]+dx &&
+           pos[k][1]==pos[n][1]+dy){
+           m.push({from:t,to:k,cap:n});
+        }
+      }
+   }
+ }
+ return m;
+}
+
+function checkWin(){
+ if(tigerMoves().length===0){setMsg("Goats win! Tiger trapped."); return true;}
+ let goats=pieces.filter(x=>x=="G").length;
+ if(goats<=3){setMsg("Tiger wins!"); return true;}
+ return false;
+}
+
+canvas.onclick=e=>{
+ let r=canvas.getBoundingClientRect();
+ let x=e.clientX-r.left,y=e.clientY-r.top;
+ let hit=null;
+ for(let i=0;i<13;i++){
+   let dx=x-pos[i][0],dy=y-pos[i][1];
+   if(dx*dx+dy*dy<25*25) hit=i;
+ }
+ if(hit===null) return;
+
+ if(selected===null){
+   if(pieces[hit]=="G") selected=hit;
+ }else{
+   if(pieces[selected]=="G" && neighbors[selected].includes(hit) && pieces[hit]=="."){
+      pieces[hit]="G"; pieces[selected]="."; selected=null; draw();
+      if(checkWin()) return;
+      setTimeout(aiTurn,300);
+      return;
+   }
+   selected=null;
+ }
+ draw();
+};
+
+function aiTurn(){
+ let moves=tigerMoves();
+ if(moves.length===0){checkWin(); return;}
+ let captures=moves.filter(m=>m.cap!==null);
+ let m=(captures.length?captures:moves)[Math.floor(Math.random()*(captures.length?captures:moves).length)];
+ pieces[m.to]="T"; pieces[m.from]=".";
+ if(m.cap!==null) pieces[m.cap]=".";
+ draw();
+ checkWin();
+}
+
+resetGame();
+</script>
+</body>
+</html>
